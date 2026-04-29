@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hangman</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 0.8rem;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    #game-area { display: flex; gap: 2rem; align-items: flex-start; }
+    canvas { display: block; }
+    #right-panel { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+    #word { display: flex; gap: 8px; margin-top: 1rem; }
+    .letter-blank {
+      width: 32px; height: 40px; border-bottom: 3px solid #a8dadc;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; font-weight: bold; color: #a8dadc; text-transform: uppercase;
+    }
+    #wrong-letters { color: #e94560; font-size: 0.9rem; letter-spacing: 2px; min-height: 1.2rem; }
+    #keyboard { display: grid; grid-template-columns: repeat(9, 36px); gap: 5px; }
+    .key {
+      width: 36px; height: 36px; background: #16213e; border: 2px solid #0f3460;
+      border-radius: 6px; color: #eee; font-size: 0.85rem; cursor: pointer;
+      transition: background 0.15s; text-transform: uppercase;
+    }
+    .key:hover:not(:disabled) { background: #0f3460; }
+    .key:disabled { opacity: 0.25; cursor: default; }
+    .key.wrong { border-color: #e94560; color: #e94560; }
+    .key.correct { border-color: #2ecc71; color: #2ecc71; }
+    #msg { font-size: 1.1rem; color: #f4d03f; height: 1.5rem; text-align: center; }
+    #restart { padding: 0.5rem 1.8rem; border: none; border-radius: 8px; background: #e94560; color: #fff; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; }
+    #restart:hover { background: #c0392b; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Hangman</h1>
+<div id="game-area">
+  <canvas id="canvas" width="180" height="220"></canvas>
+  <div id="right-panel">
+    <div id="wrong-letters"></div>
+    <div id="word"></div>
+    <div id="keyboard"></div>
+    <div id="msg"></div>
+    <button id="restart">New Word</button>
+  </div>
+</div>
+
+<script>
+  const WORDS = ['elephant','balloon','rainbow','butterfly','dinosaur','treasure','umbrella',
+    'penguin','giraffe','volcano','dolphin','astronaut','pyramid','cactus','octopus',
+    'castle','wizard','dragon','pirate','rocket','jungle','cookie','muffin','pizza',
+    'guitar','garden','bicycle','bridge','forest','island'];
+
+  const canvas = document.getElementById('canvas');
+  const ctx    = canvas.getContext('2d');
+
+  let word, guessed, wrong, gameOver;
+
+  function drawGallows() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#0f3460'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(20, 210); ctx.lineTo(160, 210); // base
+    ctx.moveTo(60, 210); ctx.lineTo(60, 20);   // pole
+    ctx.moveTo(60, 20);  ctx.lineTo(120, 20);  // top
+    ctx.moveTo(120, 20); ctx.lineTo(120, 50);  // rope
+    ctx.stroke();
+  }
+
+  function drawHangman(n) {
+    ctx.strokeStyle = '#e94560'; ctx.fillStyle = '#e94560';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    const parts = [
+      () => { ctx.beginPath(); ctx.arc(120, 65, 15, 0, Math.PI*2); ctx.stroke(); },
+      () => { ctx.beginPath(); ctx.moveTo(120, 80); ctx.lineTo(120, 140); ctx.stroke(); },
+      () => { ctx.beginPath(); ctx.moveTo(120, 95); ctx.lineTo(90, 120); ctx.stroke(); },
+      () => { ctx.beginPath(); ctx.moveTo(120, 95); ctx.lineTo(150, 120); ctx.stroke(); },
+      () => { ctx.beginPath(); ctx.moveTo(120, 140); ctx.lineTo(95, 175); ctx.stroke(); },
+      () => { ctx.beginPath(); ctx.moveTo(120, 140); ctx.lineTo(145, 175); ctx.stroke(); },
+    ];
+    for (let i = 0; i < n; i++) parts[i]();
+  }
+
+  function renderWord() {
+    const div = document.getElementById('word');
+    div.innerHTML = '';
+    word.split('').forEach(ch => {
+      const span = document.createElement('div');
+      span.className = 'letter-blank';
+      span.textContent = guessed.has(ch) ? ch : '';
+      div.appendChild(span);
+    });
+  }
+
+  function init() {
+    word = WORDS[Math.floor(Math.random() * WORDS.length)];
+    guessed = new Set(); wrong = 0; gameOver = false;
+    document.getElementById('wrong-letters').textContent = '';
+    document.getElementById('msg').textContent = '';
+    document.querySelectorAll('.key').forEach(k => { k.disabled = false; k.className = 'key'; });
+    drawGallows(); renderWord();
+  }
+
+  const keyboard = document.getElementById('keyboard');
+  'abcdefghijklmnopqrstuvwxyz'.split('').forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'key'; btn.textContent = ch; btn.dataset.ch = ch;
+    btn.addEventListener('click', () => guess(ch, btn));
+    keyboard.appendChild(btn);
+  });
+
+  document.addEventListener('keydown', e => {
+    if (gameOver) return;
+    const ch = e.key.toLowerCase();
+    if (/^[a-z]$/.test(ch)) {
+      const btn = keyboard.querySelector(`[data-ch="${ch}"]`);
+      if (btn && !btn.disabled) guess(ch, btn);
+    }
+  });
+
+  function guess(ch, btn) {
+    if (gameOver || btn.disabled) return;
+    btn.disabled = true;
+    guessed.add(ch);
+    if (word.includes(ch)) {
+      btn.classList.add('correct');
+      renderWord();
+      if (word.split('').every(c => guessed.has(c))) {
+        gameOver = true;
+        document.getElementById('msg').textContent = '🎉 You won!';
+      }
+    } else {
+      btn.classList.add('wrong');
+      wrong++;
+      drawGallows(); drawHangman(wrong);
+      document.getElementById('wrong-letters').textContent = [...guessed].filter(c => !word.includes(c)).join(' ').toUpperCase();
+      if (wrong >= 6) {
+        gameOver = true;
+        document.getElementById('msg').textContent = `Game over! Word: ${word}`;
+        word.split('').forEach(c => guessed.add(c));
+        renderWord();
+      }
+    }
+  }
+
+  document.getElementById('restart').addEventListener('click', init);
+  init();
+</script>
+</body>
+</html>

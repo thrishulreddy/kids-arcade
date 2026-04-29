@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Breakout</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 0.8rem;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    #stats { display: flex; gap: 2rem; }
+    .stat-box { text-align: center; background: #16213e; padding: 0.4rem 1.2rem; border-radius: 10px; border: 2px solid #0f3460; }
+    .stat-box .label { color: #888; font-size: 0.75rem; letter-spacing: 1px; }
+    .stat-box .val { font-size: 1.4rem; font-weight: bold; color: #a8dadc; }
+    #canvas { display: block; background: #16213e; border: 3px solid #0f3460; border-radius: 12px; }
+    #overlay {
+      position: absolute; display: flex; flex-direction: column;
+      align-items: center; gap: 1rem;
+    }
+    #overlay h2 { font-size: 1.8rem; color: #e94560; letter-spacing: 2px; }
+    #overlay p { color: #a8dadc; }
+    #start-btn {
+      padding: 0.6rem 2rem; border: none; border-radius: 8px;
+      background: #e94560; color: #fff; font-size: 1rem;
+      cursor: pointer; letter-spacing: 1px; transition: background 0.2s;
+    }
+    #start-btn:hover { background: #c0392b; }
+    #hint { font-size: 0.8rem; color: #555; letter-spacing: 1px; }
+    #wrapper { position: relative; display: flex; align-items: center; justify-content: center; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Breakout</h1>
+<div id="stats">
+  <div class="stat-box"><div class="label">SCORE</div><div class="val" id="score">0</div></div>
+  <div class="stat-box"><div class="label">BEST</div><div class="val" id="best">0</div></div>
+  <div class="stat-box"><div class="label">LIVES</div><div class="val" id="lives">3</div></div>
+</div>
+<div id="wrapper">
+  <canvas id="canvas" width="420" height="480"></canvas>
+  <div id="overlay">
+    <h2>BREAKOUT</h2>
+    <p>Break all the bricks!</p>
+    <button id="start-btn">Play</button>
+  </div>
+</div>
+<p id="hint">← → Arrow Keys or Mouse to move</p>
+
+<script>
+  const canvas = document.getElementById('canvas');
+  const ctx    = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const PADDLE_W = 80, PADDLE_H = 12, BALL_R = 8;
+  const BRICK_COLS = 7, BRICK_ROWS = 5, BRICK_W = 52, BRICK_H = 18, BRICK_GAP = 4;
+  const BRICK_OFF_X = (W - (BRICK_COLS * (BRICK_W + BRICK_GAP) - BRICK_GAP)) / 2;
+  const BRICK_OFF_Y = 50;
+  const COLORS = ['#e94560','#e67e22','#f4d03f','#2ecc71','#3498db'];
+
+  let paddle, ball, bricks, score, lives, best, running, paused, animId;
+  best = +localStorage.getItem('breakout-best') || 0;
+  document.getElementById('best').textContent = best;
+
+  let keys = {}, mouseX = null;
+  document.addEventListener('keydown', e => { keys[e.key] = true; if(['ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); });
+  document.addEventListener('keyup',  e => { keys[e.key] = false; });
+  canvas.addEventListener('mousemove', e => { const r = canvas.getBoundingClientRect(); mouseX = e.clientX - r.left; });
+
+  function initBricks() {
+    bricks = [];
+    for (let r = 0; r < BRICK_ROWS; r++)
+      for (let c = 0; c < BRICK_COLS; c++)
+        bricks.push({ x: BRICK_OFF_X + c*(BRICK_W+BRICK_GAP), y: BRICK_OFF_Y + r*(BRICK_H+BRICK_GAP), alive: true, color: COLORS[r] });
+  }
+
+  function init() {
+    paddle = { x: W/2 - PADDLE_W/2, y: H - 30, w: PADDLE_W, h: PADDLE_H };
+    ball   = { x: W/2, y: H - 60, vx: 3, vy: -4 };
+    score = 0; lives = 3;
+    document.getElementById('score').textContent = 0;
+    document.getElementById('lives').textContent = 3;
+    initBricks();
+  }
+
+  function update() {
+    // paddle
+    const speed = 6;
+    if (mouseX !== null) {
+      paddle.x = Math.max(0, Math.min(W - paddle.w, mouseX - paddle.w / 2));
+    } else {
+      if (keys['ArrowLeft'])  paddle.x = Math.max(0, paddle.x - speed);
+      if (keys['ArrowRight']) paddle.x = Math.min(W - paddle.w, paddle.x + speed);
+    }
+
+    ball.x += ball.vx; ball.y += ball.vy;
+
+    if (ball.x - BALL_R < 0)  { ball.x = BALL_R; ball.vx *= -1; }
+    if (ball.x + BALL_R > W)  { ball.x = W - BALL_R; ball.vx *= -1; }
+    if (ball.y - BALL_R < 0)  { ball.y = BALL_R; ball.vy *= -1; }
+
+    if (ball.y + BALL_R > H) {
+      lives--;
+      document.getElementById('lives').textContent = lives;
+      if (lives <= 0) { endGame(false); return; }
+      ball.x = W/2; ball.y = H - 100; ball.vx = 3*(Math.random()<0.5?1:-1); ball.vy = -4;
+    }
+
+    if (ball.y + BALL_R >= paddle.y && ball.y - BALL_R <= paddle.y + paddle.h &&
+        ball.x >= paddle.x && ball.x <= paddle.x + paddle.w) {
+      ball.vy = -Math.abs(ball.vy);
+      const hit = (ball.x - (paddle.x + paddle.w/2)) / (paddle.w/2);
+      ball.vx = hit * 5;
+    }
+
+    bricks.forEach(b => {
+      if (!b.alive) return;
+      if (ball.x + BALL_R > b.x && ball.x - BALL_R < b.x + BRICK_W &&
+          ball.y + BALL_R > b.y && ball.y - BALL_R < b.y + BRICK_H) {
+        b.alive = false;
+        ball.vy *= -1;
+        score++;
+        document.getElementById('score').textContent = score;
+      }
+    });
+
+    if (bricks.every(b => !b.alive)) { endGame(true); return; }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#16213e'; ctx.fillRect(0, 0, W, H);
+
+    bricks.forEach(b => {
+      if (!b.alive) return;
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.roundRect(b.x, b.y, BRICK_W, BRICK_H, 4); ctx.fill();
+    });
+
+    ctx.fillStyle = '#a8dadc';
+    ctx.beginPath(); ctx.roundRect(paddle.x, paddle.y, paddle.w, paddle.h, 6); ctx.fill();
+
+    ctx.fillStyle = '#e94560';
+    ctx.shadowColor = '#e94560'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  function loop() {
+    if (!paused) { update(); draw(); }
+    animId = requestAnimationFrame(loop);
+  }
+
+  function endGame(win) {
+    cancelAnimationFrame(animId); running = false;
+    if (score > best) { best = score; localStorage.setItem('breakout-best', best); document.getElementById('best').textContent = best; }
+    const overlay = document.getElementById('overlay');
+    document.getElementById('overlay').querySelector('h2').textContent = win ? 'YOU WIN!' : 'GAME OVER';
+    document.getElementById('overlay').querySelector('p').textContent = `Score: ${score}`;
+    document.getElementById('start-btn').textContent = 'Play Again';
+    overlay.style.display = 'flex';
+  }
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    document.getElementById('overlay').style.display = 'none';
+    init(); running = true; paused = false;
+    cancelAnimationFrame(animId); loop();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'p' || e.key === 'P') paused = !paused;
+  });
+
+  ctx.fillStyle = '#16213e'; ctx.fillRect(0, 0, W, H);
+</script>
+</body>
+</html>

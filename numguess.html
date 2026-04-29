@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Number Guess</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 1.2rem;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    p.desc { color: #888; font-size: 0.95rem; }
+    #range-bar {
+      width: 320px; height: 12px; background: #16213e;
+      border: 2px solid #0f3460; border-radius: 6px; position: relative; overflow: hidden;
+    }
+    #range-fill { height: 100%; background: #e94560; transition: width 0.3s; border-radius: 6px; }
+    #range-labels { display: flex; justify-content: space-between; width: 320px; font-size: 0.8rem; color: #888; }
+    #input-row { display: flex; gap: 0.6rem; }
+    #guess-input {
+      width: 120px; padding: 0.5rem 1rem; background: #16213e;
+      border: 2px solid #0f3460; border-radius: 8px; color: #eee;
+      font-size: 1.2rem; text-align: center; outline: none;
+    }
+    #guess-input:focus { border-color: #e94560; }
+    #guess-btn {
+      padding: 0.5rem 1.4rem; border: none; border-radius: 8px;
+      background: #e94560; color: #fff; font-size: 1rem;
+      cursor: pointer; transition: background 0.2s;
+    }
+    #guess-btn:hover { background: #c0392b; }
+    #msg { font-size: 1.4rem; height: 2rem; text-align: center; font-weight: bold; }
+    #history { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 340px; }
+    .guess-tag {
+      padding: 2px 10px; border-radius: 20px; font-size: 0.85rem;
+      background: #16213e; border: 2px solid #0f3460;
+    }
+    .guess-tag.high { border-color: #3498db; color: #3498db; }
+    .guess-tag.low  { border-color: #e67e22; color: #e67e22; }
+    .guess-tag.win  { border-color: #2ecc71; color: #2ecc71; }
+    #attempts { color: #888; font-size: 0.9rem; }
+    #restart { padding: 0.5rem 1.8rem; border: none; border-radius: 8px; background: #e94560; color: #fff; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; display: none; }
+    #restart:hover { background: #c0392b; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Number Guess</h1>
+<p class="desc">Guess the secret number between 1 and 100</p>
+
+<div>
+  <div id="range-labels"><span id="lo">1</span><span id="hi">100</span></div>
+  <div id="range-bar"><div id="range-fill" style="width:100%"></div></div>
+</div>
+
+<div id="input-row">
+  <input id="guess-input" type="number" min="1" max="100" placeholder="?" />
+  <button id="guess-btn">Guess</button>
+</div>
+
+<div id="msg"></div>
+<div id="attempts">Attempts: 0</div>
+<div id="history"></div>
+<button id="restart">Play Again</button>
+
+<script>
+  let secret, lo, hi, attempts, done;
+
+  function init() {
+    secret = Math.floor(Math.random() * 100) + 1;
+    lo = 1; hi = 100; attempts = 0; done = false;
+    document.getElementById('msg').textContent = '';
+    document.getElementById('attempts').textContent = 'Attempts: 0';
+    document.getElementById('history').innerHTML = '';
+    document.getElementById('guess-input').value = '';
+    document.getElementById('restart').style.display = 'none';
+    document.getElementById('guess-btn').disabled = false;
+    document.getElementById('guess-input').disabled = false;
+    updateBar();
+  }
+
+  function updateBar() {
+    document.getElementById('lo').textContent = lo;
+    document.getElementById('hi').textContent = hi;
+    const pct = ((hi - lo + 1) / 100) * 100;
+    const off = ((lo - 1) / 100) * 100;
+    const fill = document.getElementById('range-fill');
+    fill.style.width = pct + '%';
+    fill.style.marginLeft = off + '%';
+  }
+
+  function addTag(num, type) {
+    const tag = document.createElement('span');
+    tag.className = `guess-tag ${type}`;
+    const icon = type === 'high' ? '↓ Too high' : type === 'low' ? '↑ Too low' : '✓ ' + num;
+    tag.textContent = type === 'win' ? icon : `${num} ${icon}`;
+    document.getElementById('history').appendChild(tag);
+  }
+
+  function submitGuess() {
+    if (done) return;
+    const val = parseInt(document.getElementById('guess-input').value);
+    if (isNaN(val) || val < 1 || val > 100) {
+      document.getElementById('msg').style.color = '#e94560';
+      document.getElementById('msg').textContent = 'Enter a number 1–100';
+      return;
+    }
+    attempts++;
+    document.getElementById('attempts').textContent = `Attempts: ${attempts}`;
+    document.getElementById('guess-input').value = '';
+
+    if (val === secret) {
+      document.getElementById('msg').style.color = '#2ecc71';
+      document.getElementById('msg').textContent = `🎉 Correct in ${attempts} tries!`;
+      addTag(val, 'win');
+      done = true;
+      document.getElementById('guess-btn').disabled = true;
+      document.getElementById('guess-input').disabled = true;
+      document.getElementById('restart').style.display = '';
+    } else if (val > secret) {
+      document.getElementById('msg').style.color = '#3498db';
+      document.getElementById('msg').textContent = '⬇ Too high!';
+      hi = Math.min(hi, val - 1);
+      addTag(val, 'high');
+    } else {
+      document.getElementById('msg').style.color = '#e67e22';
+      document.getElementById('msg').textContent = '⬆ Too low!';
+      lo = Math.max(lo, val + 1);
+      addTag(val, 'low');
+    }
+    updateBar();
+  }
+
+  document.getElementById('guess-btn').addEventListener('click', submitGuess);
+  document.getElementById('guess-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitGuess(); });
+  document.getElementById('restart').addEventListener('click', init);
+  init();
+</script>
+</body>
+</html>

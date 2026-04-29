@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory Match</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 1rem;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    #stats { display: flex; gap: 2rem; }
+    .stat-box { text-align: center; background: #16213e; padding: 0.4rem 1.2rem; border-radius: 10px; border: 2px solid #0f3460; }
+    .stat-box .label { color: #888; font-size: 0.75rem; letter-spacing: 1px; }
+    .stat-box .val { font-size: 1.4rem; font-weight: bold; color: #a8dadc; }
+    #grid { display: grid; grid-template-columns: repeat(4, 90px); gap: 10px; }
+    .card {
+      width: 90px; height: 90px; border-radius: 12px; cursor: pointer;
+      position: relative; transform-style: preserve-3d;
+      transition: transform 0.4s; user-select: none;
+    }
+    .card.flipped { transform: rotateY(180deg); }
+    .card.matched { transform: rotateY(180deg); opacity: 0.6; cursor: default; }
+    .card-back, .card-front {
+      position: absolute; inset: 0; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      backface-visibility: hidden; font-size: 2.8rem;
+    }
+    .card-back  { background: #16213e; border: 2px solid #0f3460; color: #0f3460; font-size: 2rem; }
+    .card-front { background: #0f3460; border: 2px solid #e94560; transform: rotateY(180deg); }
+    #msg { font-size: 1.1rem; color: #f4d03f; height: 1.5rem; }
+    #restart {
+      padding: 0.5rem 1.8rem; border: none; border-radius: 8px;
+      background: #e94560; color: #fff; font-size: 0.95rem; cursor: pointer; transition: background 0.2s;
+    }
+    #restart:hover { background: #c0392b; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Memory Match</h1>
+<div id="stats">
+  <div class="stat-box"><div class="label">PAIRS</div><div class="val" id="pairs">0/8</div></div>
+  <div class="stat-box"><div class="label">MOVES</div><div class="val" id="moves">0</div></div>
+</div>
+<div id="grid"></div>
+<div id="msg"></div>
+<button id="restart">New Game</button>
+
+<script>
+  const EMOJIS = ['🐶','🐱','🐻','🐼','🦊','🐸','🐯','🦁'];
+  let cards = [], flipped = [], matched = 0, moves = 0, lock = false;
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function init() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    flipped = []; matched = 0; moves = 0; lock = false;
+    document.getElementById('pairs').textContent = '0/8';
+    document.getElementById('moves').textContent = '0';
+    document.getElementById('msg').textContent = '';
+    cards = shuffle([...EMOJIS, ...EMOJIS]);
+    cards.forEach((emoji, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.emoji = emoji;
+      card.innerHTML = `<div class="card-back">?</div><div class="card-front">${emoji}</div>`;
+      card.addEventListener('click', () => flip(card));
+      grid.appendChild(card);
+    });
+  }
+
+  function flip(card) {
+    if (lock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    card.classList.add('flipped');
+    flipped.push(card);
+    if (flipped.length === 2) {
+      lock = true; moves++;
+      document.getElementById('moves').textContent = moves;
+      if (flipped[0].dataset.emoji === flipped[1].dataset.emoji) {
+        flipped.forEach(c => c.classList.replace('flipped', 'matched'));
+        matched++;
+        document.getElementById('pairs').textContent = `${matched}/8`;
+        flipped = []; lock = false;
+        if (matched === 8) document.getElementById('msg').textContent = `🎉 Done in ${moves} moves!`;
+      } else {
+        setTimeout(() => {
+          flipped.forEach(c => c.classList.remove('flipped'));
+          flipped = []; lock = false;
+        }, 900);
+      }
+    }
+  }
+
+  document.getElementById('restart').addEventListener('click', init);
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "kids-arcade",
+  "version": "1.0.0",
+  "description": "Kids Arcade - fun mini games",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0",
+    "sharp": "^0.32.6",
+    "to-ico": "^1.1.5"
+  },
+  "build": {
+    "appId": "com.kidsarcade.app",
+    "productName": "Kids Arcade",
+    "win": {
+      "target": "nsis",
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

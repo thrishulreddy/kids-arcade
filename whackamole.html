@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whack-a-Mole</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 1rem;
+      user-select: none;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    #stats { display: flex; gap: 2rem; }
+    .stat-box { text-align: center; background: #16213e; padding: 0.4rem 1.2rem; border-radius: 10px; border: 2px solid #0f3460; }
+    .stat-box .label { color: #888; font-size: 0.75rem; letter-spacing: 1px; }
+    .stat-box .val { font-size: 1.4rem; font-weight: bold; color: #a8dadc; }
+    #timer-val { color: #e94560; }
+    #grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 14px; }
+    .hole {
+      width: 130px; height: 130px; background: #16213e;
+      border: 3px solid #0f3460; border-radius: 50%; display: flex;
+      align-items: center; justify-content: center; font-size: 3.5rem;
+      cursor: pointer; transition: background 0.1s, transform 0.1s;
+      overflow: hidden; position: relative;
+    }
+    .hole .mole {
+      position: absolute; bottom: -100%; transition: bottom 0.15s;
+      font-size: 3.5rem; line-height: 1;
+    }
+    .hole.up .mole { bottom: 10%; }
+    .hole:active { transform: scale(0.92); }
+    .hole.whacked { background: #0f3460; }
+    #start-btn {
+      padding: 0.6rem 2rem; border: none; border-radius: 8px;
+      background: #e94560; color: #fff; font-size: 1rem;
+      cursor: pointer; letter-spacing: 1px; transition: background 0.2s;
+    }
+    #start-btn:hover { background: #c0392b; }
+    #msg { font-size: 1.1rem; color: #f4d03f; height: 1.5rem; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Whack-a-Mole</h1>
+<div id="stats">
+  <div class="stat-box"><div class="label">SCORE</div><div class="val" id="score">0</div></div>
+  <div class="stat-box"><div class="label">BEST</div><div class="val" id="best">0</div></div>
+  <div class="stat-box"><div class="label">TIME</div><div class="val" id="timer-val">30</div></div>
+</div>
+<div id="grid"></div>
+<div id="msg"></div>
+<button id="start-btn">Start</button>
+
+<script>
+  const MOLES = ['🐭','🐹','🐀'];
+  let score = 0, best = +localStorage.getItem('wam-best') || 0;
+  let timer, moleTimer, timeLeft, running = false;
+  const holes = [];
+
+  document.getElementById('best').textContent = best;
+
+  const grid = document.getElementById('grid');
+  for (let i = 0; i < 9; i++) {
+    const hole = document.createElement('div');
+    hole.className = 'hole';
+    hole.innerHTML = `<span class="mole">🐭</span>`;
+    hole.addEventListener('click', () => whack(hole));
+    grid.appendChild(hole);
+    holes.push(hole);
+  }
+
+  function whack(hole) {
+    if (!running || !hole.classList.contains('up')) return;
+    hole.classList.remove('up');
+    hole.classList.add('whacked');
+    score++;
+    document.getElementById('score').textContent = score;
+    setTimeout(() => hole.classList.remove('whacked'), 200);
+  }
+
+  function popMole() {
+    const up = holes.filter(h => h.classList.contains('up'));
+    if (up.length < 3) {
+      const avail = holes.filter(h => !h.classList.contains('up'));
+      if (avail.length) {
+        const hole = avail[Math.floor(Math.random() * avail.length)];
+        hole.querySelector('.mole').textContent = MOLES[Math.floor(Math.random() * MOLES.length)];
+        hole.classList.add('up');
+        setTimeout(() => hole.classList.remove('up'), 900 + Math.random() * 400);
+      }
+    }
+  }
+
+  function startGame() {
+    score = 0; timeLeft = 30; running = true;
+    document.getElementById('score').textContent = 0;
+    document.getElementById('msg').textContent = '';
+    document.getElementById('start-btn').style.display = 'none';
+    holes.forEach(h => h.classList.remove('up', 'whacked'));
+
+    moleTimer = setInterval(popMole, 700);
+    timer = setInterval(() => {
+      timeLeft--;
+      document.getElementById('timer-val').textContent = timeLeft;
+      if (timeLeft <= 0) endGame();
+    }, 1000);
+  }
+
+  function endGame() {
+    running = false;
+    clearInterval(moleTimer); clearInterval(timer);
+    holes.forEach(h => h.classList.remove('up'));
+    if (score > best) { best = score; localStorage.setItem('wam-best', best); document.getElementById('best').textContent = best; }
+    document.getElementById('msg').textContent = `Game over! Score: ${score}`;
+    document.getElementById('start-btn').textContent = 'Play Again';
+    document.getElementById('start-btn').style.display = '';
+  }
+
+  document.getElementById('start-btn').addEventListener('click', startGame);
+</script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wordle</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #1a1a2e; font-family: 'Segoe UI', sans-serif; color: #eee; gap: 1rem;
+    }
+    h1 { font-size: 2rem; letter-spacing: 4px; text-transform: uppercase; color: #e94560; }
+    p.desc { color: #888; font-size: 0.85rem; }
+    #grid { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; gap: 6px; }
+    .tile {
+      width: 52px; height: 52px; border: 2px solid #0f3460;
+      border-radius: 6px; display: flex; align-items: center; justify-content: center;
+      font-size: 1.6rem; font-weight: bold; text-transform: uppercase;
+      transition: background 0.3s, border-color 0.3s;
+      color: #eee;
+    }
+    .tile.active { border-color: #a8dadc; }
+    .tile.correct { background: #2ecc71; border-color: #2ecc71; }
+    .tile.present { background: #f4d03f; border-color: #f4d03f; color: #1a1a2e; }
+    .tile.absent  { background: #2c3e50; border-color: #2c3e50; }
+    .tile.pop { animation: pop 0.1s ease; }
+    .tile.shake { animation: shake 0.4s ease; }
+    @keyframes pop   { 0%{transform:scale(1)} 50%{transform:scale(1.12)} 100%{transform:scale(1)} }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+    #keyboard { display: flex; flex-direction: column; gap: 5px; align-items: center; }
+    .kb-row { display: flex; gap: 4px; }
+    .kb-key {
+      min-width: 36px; height: 40px; padding: 0 6px;
+      background: #16213e; border: 2px solid #0f3460; border-radius: 6px;
+      color: #eee; font-size: 0.85rem; font-weight: bold; cursor: pointer;
+      text-transform: uppercase; transition: background 0.2s;
+    }
+    .kb-key:hover { background: #0f3460; }
+    .kb-key.correct { background: #2ecc71; border-color: #2ecc71; }
+    .kb-key.present { background: #f4d03f; border-color: #f4d03f; color: #1a1a2e; }
+    .kb-key.absent  { background: #2c3e50; border-color: #2c3e50; opacity: 0.5; }
+    #msg { font-size: 1rem; color: #f4d03f; height: 1.4rem; }
+    #restart { padding: 0.5rem 1.8rem; border: none; border-radius: 8px; background: #e94560; color: #fff; font-size: 0.95rem; cursor: pointer; transition: background 0.2s; }
+    #restart:hover { background: #c0392b; }
+    #back { position: fixed; top: 16px; left: 16px; z-index: 100; background: #16213e; border: 2px solid #0f3460; color: #a8dadc; padding: 0.4rem 1rem; border-radius: 8px; cursor: pointer; font-size: 0.85rem; text-decoration: none; }
+    #back:hover { border-color: #e94560; }
+  </style>
+</head>
+<body>
+<a id="back" href="launcher.html">← Menu</a>
+<h1>Wordle</h1>
+<p class="desc">Guess the 5-letter word in 6 tries</p>
+<div id="grid"></div>
+<div id="msg"></div>
+<div id="keyboard"></div>
+<button id="restart">New Word</button>
+
+<script>
+  const WORDS = ['apple','brave','chair','dance','earth','flame','grace','heart','juice','kneel',
+    'laugh','magic','night','ocean','peace','queen','river','smile','tiger','ultra',
+    'vivid','water','xenon','yacht','zebra','blend','crisp','draft','ember','flock',
+    'glide','humid','inlet','joker','koala','lunar','manor','nerve','olive','perch',
+    'quilt','risen','sport','truck','upset','vapor','waltz','exert','yield','zonal',
+    'blast','cloud','dream','eagle','fresh','giant','hover','igloo','jewel','kings',
+    'light','maple','noble','onion','plain','quest','radar','sheep','snack','toast'];
+
+  const KB_ROWS = ['qwertyuiop','asdfghjkl','↵zxcvbnm⌫'];
+
+  let secret, current, guesses, done, keyStates;
+
+  function buildGrid() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    for (let r = 0; r < 6; r++) {
+      const row = document.createElement('div');
+      row.className = 'row'; row.id = `row-${r}`;
+      for (let c = 0; c < 5; c++) {
+        const tile = document.createElement('div');
+        tile.className = 'tile'; tile.id = `t-${r}-${c}`;
+        row.appendChild(tile);
+      }
+      grid.appendChild(row);
+    }
+  }
+
+  function buildKeyboard() {
+    const kb = document.getElementById('keyboard');
+    kb.innerHTML = '';
+    KB_ROWS.forEach(row => {
+      const div = document.createElement('div');
+      div.className = 'kb-row';
+      [...row].forEach(ch => {
+        const btn = document.createElement('button');
+        btn.className = 'kb-key';
+        btn.textContent = ch;
+        btn.dataset.key = ch;
+        if (ch === '↵') btn.style.minWidth = '52px';
+        if (ch === '⌫') btn.style.minWidth = '52px';
+        btn.addEventListener('click', () => handleKey(ch));
+        div.appendChild(btn);
+      });
+      kb.appendChild(div);
+    });
+  }
+
+  function init() {
+    secret = WORDS[Math.floor(Math.random() * WORDS.length)];
+    current = ''; guesses = 0; done = false; keyStates = {};
+    document.getElementById('msg').textContent = '';
+    buildGrid(); buildKeyboard();
+  }
+
+  function getTile(r, c) { return document.getElementById(`t-${r}-${c}`); }
+
+  function handleKey(key) {
+    if (done) return;
+    if (key === '⌫' || key === 'Backspace') {
+      if (current.length > 0) {
+        current = current.slice(0, -1);
+        getTile(guesses, current.length).textContent = '';
+        getTile(guesses, current.length).classList.remove('active');
+        if (current.length > 0) getTile(guesses, current.length - 1).classList.add('active');
+      }
+    } else if (key === '↵' || key === 'Enter') {
+      if (current.length < 5) {
+        const row = document.getElementById(`row-${guesses}`);
+        row.querySelectorAll('.tile').forEach(t => { t.classList.add('shake'); setTimeout(() => t.classList.remove('shake'), 400); });
+        document.getElementById('msg').textContent = 'Not enough letters';
+        setTimeout(() => document.getElementById('msg').textContent = '', 1000);
+        return;
+      }
+      submitGuess();
+    } else if (/^[a-z]$/.test(key) && current.length < 5) {
+      getTile(guesses, current.length).textContent = key.toUpperCase();
+      getTile(guesses, current.length).classList.add('pop');
+      setTimeout(() => getTile(guesses, current.length - 1 >= 0 ? current.length : 0)?.classList.remove('pop'), 150);
+      if (current.length > 0) getTile(guesses, current.length - 1).classList.remove('active');
+      current += key;
+      getTile(guesses, current.length - 1).classList.add('active');
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    const k = e.key === 'Enter' ? '↵' : e.key === 'Backspace' ? '⌫' : e.key.toLowerCase();
+    handleKey(k);
+  });
+
+  function submitGuess() {
+    const result = Array(5).fill('absent');
+    const secretArr = secret.split('');
+    const guessArr  = current.split('');
+    const used = Array(5).fill(false);
+
+    guessArr.forEach((ch, i) => { if (ch === secretArr[i]) { result[i] = 'correct'; used[i] = true; } });
+    guessArr.forEach((ch, i) => {
+      if (result[i] === 'correct') return;
+      const idx = secretArr.findIndex((s, j) => s === ch && !used[j]);
+      if (idx !== -1) { result[i] = 'present'; used[idx] = true; }
+    });
+
+    const row = guesses;
+    result.forEach((res, c) => {
+      setTimeout(() => {
+        const tile = getTile(row, c);
+        tile.classList.remove('active');
+        tile.classList.add(res);
+        const ch = current[c];
+        const prev = keyStates[ch];
+        if (!prev || prev !== 'correct') {
+          if (res === 'correct' || !prev || (res === 'present' && prev !== 'correct')) {
+            keyStates[ch] = res;
+            document.querySelector(`.kb-key[data-key="${ch}"]`)?.classList.remove('correct','present','absent');
+            document.querySelector(`.kb-key[data-key="${ch}"]`)?.classList.add(res);
+          }
+        }
+      }, c * 120);
+    });
+
+    setTimeout(() => {
+      if (current === secret) {
+        done = true;
+        const msgs = ['Genius!','Magnificent!','Impressive!','Splendid!','Great!','Phew!'];
+        document.getElementById('msg').textContent = msgs[Math.min(guesses, 5)];
+      } else {
+        guesses++;
+        current = '';
+        if (guesses >= 6) {
+          done = true;
+          document.getElementById('msg').textContent = `The word was: ${secret.toUpperCase()}`;
+        }
+      }
+    }, 5 * 120 + 200);
+  }
+
+  document.getElementById('restart').addEventListener('click', init);
+  init();
+</script>
+</body>
+</html>
