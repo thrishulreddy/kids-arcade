@@ -16,9 +16,18 @@
   "build": {
     "appId": "com.kidsarcade.app",
     "productName": "Kids Arcade",
+    "icon": "icon.png",
     "win": {
       "target": "nsis",
       "icon": "icon.ico"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games"
     },
     "nsis": {
       "oneClick": false,
